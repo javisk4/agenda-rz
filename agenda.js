@@ -330,6 +330,31 @@ form.addEventListener("submit", (e) => {
   dibujar();
 });
 
+/* ---------- Contactos del teléfono ---------- */
+// Solo algunos navegadores lo permiten (Chrome en Android). Si no, el botón no aparece.
+$("#de-contactos").hidden = !(navigator.contacts && navigator.contacts.select);
+
+async function elegirContacto() {
+  let elegido;
+  try { [elegido] = await navigator.contacts.select(["name", "tel"], { multiple: false }); }
+  catch { alert("No se pudieron abrir los contactos."); return; }
+  if (!elegido) return;                      // se cerró sin escoger
+
+  const nombre = (elegido.name?.[0] || "").trim();
+  if (nombre) {
+    form.cliente.value = nombre;
+    form.cliente.dispatchEvent(new Event("input"));   // si ya es cliente, trae la dirección
+  }
+  const numeros = [...new Set((elegido.tel || []).map((t) => t.replace(/^\s*\+506[\s-]*/, "").trim()).filter(Boolean))];
+  if (!numeros.length) return;
+  let i = 0;
+  if (numeros.length > 1) {
+    const r = prompt("Tiene varios números. Escribe cuál usar:\n" + numeros.map((n, k) => `${k + 1}. ${n}`).join("\n"), "1");
+    i = Math.max(0, numeros.indexOf(numeros[Number(r) - 1]));
+  }
+  form.telefono.value = numeros[i];
+}
+
 /* ---------- Respaldo ---------- */
 async function respaldar() {
   const contenido = JSON.stringify({ app: "agenda-rz", version: 1, ...datos, ultimoRespaldo: hoy() }, null, 1);
@@ -408,6 +433,7 @@ document.addEventListener("click", (e) => {
       abrirFormulario(null, { cliente: c.nombre, telefono: c.telefono, lugar: c.lugar, mapa: c.mapa });
       break;
     }
+    case "contactos": elegirContacto(); break;
     case "respaldar": respaldar(); break;
     case "restaurar": $("#archivo").click(); break;
   }

@@ -75,7 +75,8 @@
           <input name="fecha" type="date">
         </label>
         <label>Hora
-          <select name="hora"></select>
+          <input type="hidden" name="hora">
+          <button type="button" id="campo-hora" data-accion="reloj"></button>
         </label>
       </div>
       <p class="nota">Si no tiene día todavía, deja la fecha vacía.</p>
@@ -90,6 +91,23 @@
       </div>
       <button type="button" id="borrar" class="peligro" data-accion="borrar">Borrar</button>
     </form>
+  </dialog>
+
+  <dialog id="reloj">
+    <div class="marcador">
+      <button type="button" data-parte="h" id="ver-h"></button>
+      <b>:</b>
+      <button type="button" data-parte="m" id="ver-m"></button>
+      <div class="ampm">
+        <button type="button" data-ampm="am">a. m.</button>
+        <button type="button" data-ampm="pm">p. m.</button>
+      </div>
+    </div>
+    <div id="esfera"></div>
+    <div class="botones">
+      <button type="button" data-accion="sin-hora">Sin hora</button>
+      <button type="button" data-accion="hora-lista" class="principal">Listo</button>
+    </div>
   </dialog>
 
   <input type="file" id="archivo" accept=".txt,.json,text/plain,application/json" hidden>

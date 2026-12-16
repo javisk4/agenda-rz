@@ -82,3 +82,21 @@ input, select, textarea { display: block; width: 100%; min-height: 2.75rem; marg
 .mes .elegido { outline: 2px solid var(--azul); }
 
 .ancho-form { display: block; width: 100%; margin-bottom: .7rem; }
+
+/* Reloj */
+#campo-hora { display: block; width: 100%; margin-top: .25rem; font-weight: 400; text-align: left; }
+#reloj { width: min(20rem, 96vw); }
+.marcador { display: flex; align-items: center; justify-content: center; gap: .3rem; margin-bottom: .8rem; }
+.marcador > button { font-size: 2.2rem; min-width: 4rem; border: 0; background: var(--fondo); }
+.marcador > button.activa { background: #ffe3a3; }
+.marcador b { font-size: 2rem; }
+.ampm { display: flex; flex-direction: column; gap: .25rem; margin-left: .4rem; }
+.ampm button { min-height: 2.2rem; padding: .2rem .5rem; font-size: .85rem; }
+.ampm .activa { background: var(--azul); color: #fff; }
+#esfera { position: relative; width: 15rem; height: 15rem; margin: 0 auto .8rem; border-radius: 50%; background: var(--fondo); }
+#esfera button { position: absolute; width: 2.7rem; height: 2.7rem; min-height: 0; padding: 0; border: 0;
+  border-radius: 50%; background: none; transform: translate(-50%, -50%); }
+#esfera button.activa { background: var(--azul); color: #fff; }
+#esfera button:disabled { opacity: .25; cursor: default; }
+.aguja { position: absolute; left: calc(50% - 1px); bottom: 50%; width: 2px; height: 39%; background: var(--azul);
+  transform-origin: bottom center; }

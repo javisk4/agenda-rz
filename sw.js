@@ -1,7 +1,7 @@
 /* Agenda RZ: guarda la app para que abra sin internet.
    Pide primero a la red (para recibir cambios) y usa la copia si no hay conexión.
    Al cambiar archivos de la agenda, suba VERSION. */
-const VERSION = "agenda-v2";
+const VERSION = "agenda-v3";
 const ARCHIVOS = ["./", "index.html", "agenda.css", "agenda.js", "manifest.webmanifest",
   "icono-192.png", "icono-512.png"];
 

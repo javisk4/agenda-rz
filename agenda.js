@@ -283,6 +283,7 @@ function abrirFormulario(actividad, inicial = {}) {
   $("#lista-clientes").innerHTML = datos.clientes.map((c) => `<option value="${esc(c.nombre)}">`).join("");
   $("#titulo-form").textContent = actividad ? "Editar" : "Nueva actividad";
   $("#borrar").hidden = !actividad;
+  mostrarHora();
   ajustarCampos();
   dialogo.showModal();
 }
@@ -291,11 +292,6 @@ form.tipo.innerHTML = `<optgroup label="Visitas">${opciones(SERVICIOS)}</optgrou
   <optgroup label="Otras actividades">${opciones(OTRAS)}</optgroup>`;
 form.equipo.innerHTML = opciones(EQUIPOS, "(sin indicar)");
 form.sintoma.innerHTML = opciones(SINTOMAS, "(sin indicar)");
-const HORAS = [""];
-for (let m = HORA_INICIO * 60; m <= HORA_FIN * 60; m += 15) {
-  HORAS.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
-}
-form.hora.innerHTML = HORAS.map((h) => `<option value="${h}">${h ? horaBonita(h) : "(sin hora)"}</option>`).join("");
 form.tipo.addEventListener("change", ajustarCampos);
 
 // Al escoger un cliente conocido se rellenan sus datos
@@ -328,6 +324,66 @@ form.addEventListener("submit", (e) => {
   guardar();
   dialogo.close();
   dibujar();
+});
+
+/* ---------- Reloj para escoger la hora ---------- */
+const reloj = $("#reloj");
+let elegida = { h: 8, m: 0 };    // hora en formato de 24 h
+let parte = "h";                 // qué se está escogiendo: "h" o "m"
+
+const horaValida = (h) => h >= HORA_INICIO && h <= HORA_FIN;
+const dos = (n) => String(n).padStart(2, "0");
+const mostrarHora = () => { $("#campo-hora").textContent = horaBonita(form.hora.value) || "Sin hora"; };
+
+function dibujarReloj() {
+  const tarde = elegida.h >= 12;
+  if (elegida.h === HORA_FIN) elegida.m = 0;       // la última hora es en punto
+  $("#ver-h").textContent = elegida.h % 12 || 12;
+  $("#ver-m").textContent = dos(elegida.m);
+  reloj.querySelectorAll("[data-parte]").forEach((b) => b.classList.toggle("activa", b.dataset.parte === parte));
+  reloj.querySelectorAll("[data-ampm]").forEach((b) => b.classList.toggle("activa", (b.dataset.ampm === "pm") === tarde));
+
+  let html = "";
+  for (let i = 0; i < 12; i++) {
+    const angulo = i * Math.PI / 6;
+    const x = 50 + 39 * Math.sin(angulo), y = 50 - 39 * Math.cos(angulo);
+    const valor = parte === "h" ? (i || 12) % 12 + (tarde ? 12 : 0) : i * 5;
+    const activo = parte === "h" ? valor === elegida.h : valor === elegida.m;
+    const permitido = parte === "h" ? horaValida(valor) : elegida.h < HORA_FIN || valor === 0;
+    html += `<button type="button" style="left:${x}%;top:${y}%" data-valor="${valor}"
+      class="${activo ? "activa" : ""}" ${permitido ? "" : "disabled"}>${parte === "h" ? i || 12 : valor}</button>`;
+  }
+  const giro = parte === "h" ? (elegida.h % 12) * 30 : elegida.m * 6;
+  $("#esfera").innerHTML = `<span class="aguja" style="transform:rotate(${giro}deg)"></span>` + html;
+}
+
+function abrirReloj() {
+  const [h, m] = (form.hora.value || "08:00").split(":").map(Number);
+  elegida = { h, m };
+  parte = "h";
+  dibujarReloj();
+  reloj.showModal();
+}
+
+reloj.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.parte) parte = b.dataset.parte;
+  else if (b.dataset.ampm) {
+    // Cambia entre mañana y tarde sin salirse del horario
+    const h = elegida.h % 12 + (b.dataset.ampm === "pm" ? 12 : 0);
+    elegida.h = Math.min(HORA_FIN, Math.max(HORA_INICIO, h));
+    parte = "h";
+  } else if (b.dataset.valor) {
+    elegida[parte] = Number(b.dataset.valor);
+    parte = "m";                                  // tras la hora siguen los minutos
+  } else {
+    form.hora.value = b.dataset.accion === "sin-hora" ? "" : `${dos(elegida.h)}:${dos(elegida.m)}`;
+    mostrarHora();
+    reloj.close();
+    return;
+  }
+  dibujarReloj();
 });
 
 /* ---------- Contactos del teléfono ---------- */
@@ -433,6 +489,7 @@ document.addEventListener("click", (e) => {
       abrirFormulario(null, { cliente: c.nombre, telefono: c.telefono, lugar: c.lugar, mapa: c.mapa });
       break;
     }
+    case "reloj": abrirReloj(); break;
     case "contactos": elegirContacto(); break;
     case "respaldar": respaldar(); break;
     case "restaurar": $("#archivo").click(); break;

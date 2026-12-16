@@ -66,7 +66,46 @@ function horaBonita(hora) {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`;
 }
 
+/* ---------- Tiempo ocupado y libre ---------- */
+const minutos = (hora) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+const duracion = (a) => Number(a.duracion) || 60;
+const horaDe = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+function textoDuracion(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return [h ? `${h} h` : "", m ? `${m} min` : ""].filter(Boolean).join(" ") || "0 h";
+}
+
+// Minutos libres entre las 6 a. m. y las 10 p. m. Dos trabajos cruzados no se cuentan dos veces.
+function libre(fecha) {
+  const desde = HORA_INICIO * 60, hasta = HORA_FIN * 60;
+  let ocupado = 0, visto = desde;
+  datos.actividades
+    .filter((a) => a.fecha === fecha && a.hora && a.estado !== "cancelada")
+    .map((a) => [minutos(a.hora), minutos(a.hora) + duracion(a)])
+    .sort((x, y) => x[0] - y[0])
+    .forEach(([ini, fin]) => {
+      ini = Math.max(ini, visto); fin = Math.min(fin, hasta);
+      if (fin > ini) { ocupado += fin - ini; visto = fin; }
+    });
+  return hasta - desde - ocupado;
+}
+
 /* ---------- Dibujo ---------- */
+const ICONOS = {
+  llamar: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  whatsapp: '<path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3L3 21"/><path d="M9 10c0 3 2 5 5 5l1-1.5-2-1-1 1c-1-.5-1.5-1-2-2l1-1-1-2z"/>',
+  mapa: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  waze: '<path d="M21 3 3 10.5l7.5 3L13.500 21z"/>',
+  aviso: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  manana: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  cancelar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  hecha: '<path d="M4 12.500l5 5L20 6.500"/>',
+  reabrir: '<path d="M4 4v6h6"/><path d="M5 10a8 8 0 1 1-1 5"/>',
+  nueva: '<path d="M12 5v14M5 12h14"/>'
+};
+const icono = (nombre, texto) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[nombre]}</svg><span>${texto}</span>`;
+
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -77,15 +116,15 @@ function enlaces(a) {
   const partes = [];
   const num = (a.telefono || "").replace(/\D/g, "");
   if (num) {
-    partes.push(`<a href="tel:${num}">Llamar</a>`);
-    partes.push(`<a href="https://wa.me/${num.length === 8 ? "506" + num : num}" target="_blank" rel="noopener">WhatsApp</a>`);
+    partes.push(`<a href="tel:${num}">${icono("llamar", "Llamar")}</a>`);
+    partes.push(`<a href="https://wa.me/${num.length === 8 ? "506" + num : num}" target="_blank" rel="noopener">${icono("whatsapp", "WhatsApp")}</a>`);
   }
   // Solo se aceptan enlaces web como ubicación
   const mapa = /^https?:\/\//i.test(a.mapa || "") ? a.mapa : "";
   if (mapa || a.lugar) {
     const q = encodeURIComponent(a.lugar || "");
-    partes.push(`<a href="${esc(mapa || "https://www.google.com/maps/search/?api=1&query=" + q)}" target="_blank" rel="noopener">Mapa</a>`);
-    if (!mapa) partes.push(`<a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">Waze</a>`);
+    partes.push(`<a href="${esc(mapa || "https://www.google.com/maps/search/?api=1&query=" + q)}" target="_blank" rel="noopener">${icono("mapa", "Mapa")}</a>`);
+    if (!mapa) partes.push(`<a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">${icono("waze", "Waze")}</a>`);
   }
   return partes.join("");
 }
@@ -95,7 +134,7 @@ function enlaceCalendario(a) {
   let fechas = `${dia}/${sumarDias(a.fecha, 1).replaceAll("-", "")}`;       // todo el día
   if (a.hora) {
     const fin = new Date(`${a.fecha}T${a.hora}:00`);
-    fin.setHours(fin.getHours() + 1);
+    fin.setMinutes(fin.getMinutes() + duracion(a));
     const hhmm = (h, m) => String(h).padStart(2, "0") + String(m).padStart(2, "0") + "00";
     const [h, m] = a.hora.split(":");
     fechas = `${dia}T${hhmm(+h, +m)}/${iso(fin).replaceAll("-", "")}T${hhmm(fin.getHours(), fin.getMinutes())}`;
@@ -109,7 +148,7 @@ function enlaceCalendario(a) {
 
 function tarjeta(a, conFecha) {
   const detalle = [a.equipo, a.sintoma].filter(Boolean).join(" · ");
-  const cuando = [conFecha && a.fecha ? fechaBonita(a.fecha) : "", horaBonita(a.hora)].filter(Boolean).join(" · ");
+  const cuando = [conFecha && a.fecha ? fechaBonita(a.fecha) : "", a.hora ? `${horaBonita(a.hora)} – ${horaBonita(horaDe(minutos(a.hora) + duracion(a)))} (${textoDuracion(duracion(a))})` : ""].filter(Boolean).join(" · ");
   const pendiente = a.estado === "pendiente";
   return `<article class="${a.estado}" data-id="${a.id}">
     <button type="button" class="cuerpo" data-accion="editar">
@@ -123,12 +162,12 @@ function tarjeta(a, conFecha) {
     </button>
     <div class="acciones">
       ${enlaces(a)}
-      ${pendiente && a.fecha ? `<a href="${esc(enlaceCalendario(a))}" target="_blank" rel="noopener">Recordatorio</a>` : ""}
+      ${pendiente && a.fecha ? `<a href="${esc(enlaceCalendario(a))}" target="_blank" rel="noopener">${icono("aviso", "Aviso")}</a>` : ""}
       ${pendiente
-        ? `<button type="button" data-accion="manana">Pasar a mañana</button>
-           <button type="button" data-accion="cancelar">Cancelar</button>
-           <button type="button" class="hecha-btn" data-accion="hecha">✓ Hecha</button>`
-        : `<button type="button" data-accion="reabrir">Volver a pendiente</button>`}
+        ? `<button type="button" data-accion="manana">${icono("manana", "Mañana")}</button>
+           <button type="button" data-accion="cancelar">${icono("cancelar", "Cancelar")}</button>
+           <button type="button" class="hecha-btn" data-accion="hecha">${icono("hecha", "Hecha")}</button>`
+        : `<button type="button" data-accion="reabrir">${icono("reabrir", "Reabrir")}</button>`}
     </div>
   </article>`;
 }
@@ -143,7 +182,8 @@ function vistaHoy() {
   const h = hoy();
   const todas = [...datos.actividades].sort(orden);
   const pend = todas.filter((a) => a.estado === "pendiente");
-  return seccion("Atrasadas", pend.filter((a) => a.fecha && a.fecha < h), true) +
+  return `<p class="libre">Hoy: <b>${textoDuracion(libre(h))}</b> libres entre 6 a. m. y 10 p. m.</p>` +
+    seccion("Atrasadas", pend.filter((a) => a.fecha && a.fecha < h), true) +
     seccion("Hoy", pend.filter((a) => a.fecha === h), false, "No hay nada pendiente para hoy.") +
     seccion("Mañana", pend.filter((a) => a.fecha === sumarDias(h, 1)), false) +
     seccion("Sin fecha", pend.filter((a) => !a.fecha), false) +
@@ -161,20 +201,48 @@ function ficha(a) {
   return `<button type="button" class="ficha ${a.estado}" data-id="${a.id}" data-accion="editar">${esc(a.cliente || a.titulo || a.tipo)}</button>`;
 }
 
+function columnaDia(d) {
+  let html = "";
+  for (let h = HORA_INICIO; h <= HORA_FIN; h++) {
+    html += `<div class="celda" data-fecha="${d}" data-hora="${horaDe(h * 60)}"></div>`;
+  }
+  const desde = HORA_INICIO * 60, hasta = (HORA_FIN + 1) * 60;
+  const bloques = delDia(d).filter((a) => a.hora).map((a) => {
+    const ini = Math.min(Math.max(minutos(a.hora), desde), hasta - 30);
+    return { a, ini, fin: Math.min(Math.max(minutos(a.hora) + duracion(a), ini + 30), hasta) };
+  });
+  // Los que se cruzan forman un grupo y se reparten el ancho en carriles
+  let grupo = [], carriles = [], finGrupo = 0;
+  const cerrar = () => {
+    for (const b of grupo) {
+      html += `<button type="button" class="bloque ${b.a.estado}" data-id="${b.a.id}" data-accion="editar"
+        style="top:calc(var(--fila) * ${(b.ini - desde) / 60});height:calc(var(--fila) * ${(b.fin - b.ini) / 60} - 1px);
+        left:${b.carril * 100 / carriles.length}%;width:${100 / carriles.length}%">${esc(b.a.cliente || b.a.titulo || b.a.tipo)}</button>`;
+    }
+    grupo = []; carriles = [];
+  };
+  for (const b of bloques) {
+    if (b.ini >= finGrupo) cerrar();
+    let i = carriles.findIndex((fin) => fin <= b.ini);
+    if (i < 0) i = carriles.length;
+    carriles[i] = b.fin; b.carril = i; grupo.push(b);
+    finGrupo = Math.max(finGrupo, b.fin);
+  }
+  cerrar();
+  return `<div class="columna">${html}</div>`;
+}
+
 function semana(elegido) {
   const dias = [0, 1, 2, 3, 4, 5, 6].map((i) => sumarDias(lunes(elegido), i));
-  // Una hora fuera del horario se muestra en la primera o la última fila
-  const fila = (a) => Math.min(HORA_FIN, Math.max(HORA_INICIO, Number(a.hora.slice(0, 2))));
   let html = `<div class="semana"><span></span>` + dias.map((d) =>
     `<button type="button" class="dia ${d === hoy() ? "es-hoy" : ""}" data-dia="${d}">${esc(corta(d, { weekday: "short" }))}<b>${+d.slice(8)}</b></button>`).join("");
+  html += `<span class="hora">Libre</span>` + dias.map((d) =>
+    `<span class="horas-libres">${+(libre(d) / 60).toFixed(1)} h</span>`).join("");
   html += `<span class="hora">Sin hora</span>` + dias.map((d) =>
-    `<div class="celda" data-fecha="${d}" data-hora="">${delDia(d).filter((a) => !a.hora).map(ficha).join("")}</div>`).join("");
-  for (let h = HORA_INICIO; h <= HORA_FIN; h++) {
-    const hora = String(h).padStart(2, "0") + ":00";
-    html += `<span class="hora">${h % 12 || 12} ${h < 12 ? "am" : "pm"}</span>` + dias.map((d) =>
-      `<div class="celda" data-fecha="${d}" data-hora="${hora}">${delDia(d).filter((a) => a.hora && fila(a) === h).map(ficha).join("")}</div>`).join("");
-  }
-  return html + "</div>";
+    `<div class="celda sin-hora" data-fecha="${d}" data-hora="">${delDia(d).filter((a) => !a.hora).map(ficha).join("")}</div>`).join("");
+  html += `<div class="horas">`;
+  for (let h = HORA_INICIO; h <= HORA_FIN; h++) html += `<span class="hora">${h % 12 || 12} ${h < 12 ? "am" : "pm"}</span>`;
+  return html + "</div>" + dias.map(columnaDia).join("") + "</div>";
 }
 
 function mes(elegido) {
@@ -189,7 +257,8 @@ function mes(elegido) {
       html += `<button type="button" class="${clases}" data-dia="${d}">${+d.slice(8)}${n ? `<i>${n}</i>` : ""}</button>`;
     }
   } while (d.slice(0, 7) <= elegido.slice(0, 7));
-  return html + "</div>" + seccion(fechaBonita(elegido), delDia(elegido), false, "Libre");
+  return html + "</div>" + `<p class="libre"><b>${textoDuracion(libre(elegido))}</b> libres este día</p>` +
+    seccion(fechaBonita(elegido), delDia(elegido), false, "Sin actividades");
 }
 
 function vistaCalendario() {
@@ -228,7 +297,7 @@ function listaClientes() {
     const historial = datos.actividades.filter((a) => a.cliente === c.nombre).sort(orden).reverse();
     return `<details data-nombre="${esc(c.nombre)}">
       <summary><strong>${esc(c.nombre)}</strong> <span>${esc(c.telefono)}</span></summary>
-      <div class="acciones">${enlaces(c)}<button type="button" data-accion="visita-cliente">Nueva visita</button></div>
+      <div class="acciones">${enlaces(c)}<button type="button" data-accion="visita-cliente">${icono("nueva", "Visita")}</button></div>
       ${historial.map((a) => `<p>${a.fecha ? esc(fechaBonita(a.fecha)) : "Sin fecha"} · ${esc(a.tipo)} · ${esc(a.estado)}</p>`).join("")}
     </details>`;
   }).join("");
@@ -277,9 +346,10 @@ function abrirFormulario(actividad, inicial = {}) {
   editando = actividad ? actividad.id : null;
   form.reset();
   const a = actividad || { tipo: SERVICIOS[0], fecha: hoy(), ...inicial };
-  for (const campo of ["tipo", "cliente", "telefono", "lugar", "mapa", "equipo", "sintoma", "titulo", "fecha", "hora", "notas"]) {
+  for (const campo of ["tipo", "cliente", "telefono", "lugar", "mapa", "equipo", "sintoma", "titulo", "fecha", "hora", "duracion", "notas"]) {
     form[campo].value = a[campo] || "";
   }
+  if (!form.duracion.value) form.duracion.value = "60";
   $("#lista-clientes").innerHTML = datos.clientes.map((c) => `<option value="${esc(c.nombre)}">`).join("");
   $("#titulo-form").textContent = actividad ? "Editar" : "Nueva actividad";
   $("#borrar").hidden = !actividad;

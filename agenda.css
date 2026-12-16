@@ -100,3 +100,28 @@ input, select, textarea { display: block; width: 100%; min-height: 2.75rem; marg
 #esfera button:disabled { opacity: .25; cursor: default; }
 .aguja { position: absolute; left: calc(50% - 1px); bottom: 50%; width: 2px; height: 39%; background: var(--azul);
   transform-origin: bottom center; }
+
+/* Botones de cada tarjeta: ícono con texto pequeño, en una sola fila */
+article { padding: .55rem .6rem; }
+.acciones { flex-wrap: nowrap; gap: .25rem; margin-top: .45rem; }
+.acciones a, .acciones button { flex: 1 1 0; min-width: 0; min-height: 2.7rem; max-width: 3.6rem; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .2rem 0;
+  border: 0; border-radius: .55rem; background: var(--fondo); }
+.acciones svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+.acciones span { font-size: .56rem; line-height: 1; white-space: nowrap; }
+.acciones .hecha-btn { background: var(--azul); color: #fff; margin-left: auto; }
+
+/* Semana con bloques según la duración */
+.semana { --fila: 2.6rem; }
+.horas span { display: block; height: var(--fila); }
+.columna { position: relative; }
+.columna .celda { height: var(--fila); min-height: 0; }
+.sin-hora { min-height: 2.6rem; }
+.bloque { position: absolute; min-height: 0; padding: 2px; border: 1px solid #fff; border-radius: .3rem;
+  background: #ffc94d; font-size: .66rem; line-height: 1.15; text-align: left; overflow: hidden; overflow-wrap: anywhere; }
+.bloque.hecha { background: #a9dcbf; }
+.horas-libres { font-size: .68rem; font-weight: 700; text-align: center; padding: .2rem 0; color: #2e7a4f;
+  border-top: 1px solid var(--borde); }
+.libre { margin: .8rem 0 0; font-size: .9rem; color: var(--gris); }
+.libre b { color: #2e7a4f; }
